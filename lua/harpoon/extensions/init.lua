@@ -91,7 +91,7 @@ function Builtins.highlight_current_file()
                         ns,
                         line_number - 1,
                         0,
-                        { line_hl_group = "CursorLineNr" }
+                        { line_hl_group = "HarpoonCurrentFile" }
                     )
                     vim.api.nvim_win_set_cursor(cx.win_id, { line_number, 0 })
                     break

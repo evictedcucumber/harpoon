@@ -14,6 +14,7 @@ CONTENTS                                                    *harpoon-contents*
     9. Commands ................................ |harpoon-commands|
    10. Data ................................... |harpoon-data|
    11. Logger ................................. |harpoon-logger|
+   12. Highlights ............................. |harpoon-highlights|
 
 ==============================================================================
 1. INTRODUCTION                                         *harpoon-introduction*
@@ -228,8 +229,8 @@ Built-in extensions live in `require("harpoon.extensions").builtins`: >lua
     In the menu, `1` to `9` select the item on that line.
 
 `highlight_current_file()`
-    In the menu, highlight the line of the current file and move the cursor
-    to it.
+    In the menu, highlight the line of the current file with
+    `HarpoonCurrentFile` and move the cursor to it.
 
 `command_on_nav({cmd})`
     Run the Ex command {cmd} after each `NAVIGATE`.
@@ -270,5 +271,19 @@ with: >vim
     :lua require("harpoon").logger:show()
 <
 Include this output in bug reports.
+
+==============================================================================
+12. HIGHLIGHTS                                             *harpoon-highlights*
+
+Harpoon uses only these groups. Each links to a built-in group by default, so
+themes work without changes; a colorscheme or |nvim_set_hl()| call that
+defines a group overrides the link.
+
+    Group                 Default link    Used for ~
+    `HarpoonNormal`         |hl-NormalFloat|  menu window text and background
+    `HarpoonBorder`         |hl-FloatBorder|  menu window border
+    `HarpoonTitle`          |hl-FloatTitle|   menu window title
+    `HarpoonCurrentFile`    |hl-CursorLineNr| current file line, with the
+                                          `highlight_current_file` extension
 
  vim:tw=78:ts=8:ft=help:norl:

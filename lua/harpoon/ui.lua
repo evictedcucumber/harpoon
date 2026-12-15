@@ -105,6 +105,8 @@ local function create_window(toggle_opts)
 
     Buffer.setup_autocmds_and_keymaps(bufnr)
     vim.wo[win_id].number = true
+    vim.wo[win_id].winhighlight =
+        "NormalFloat:HarpoonNormal,FloatBorder:HarpoonBorder,FloatTitle:HarpoonTitle"
 
     return win_id, bufnr
 end

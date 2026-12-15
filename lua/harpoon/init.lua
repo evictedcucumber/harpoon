@@ -53,6 +53,12 @@ end
 ---@param name string?
 ---@return HarpoonList
 function Harpoon:list(name)
+    if name == "settings" or name == "default" then
+        error(
+            ("harpoon: %q is reserved and cannot name a list"):format(name),
+            2
+        )
+    end
     name = name or Config.DEFAULT_LIST
 
     local key = self.config.settings.key()

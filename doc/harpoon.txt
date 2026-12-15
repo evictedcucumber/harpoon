@@ -11,7 +11,7 @@ CONTENTS                                                    *harpoon-contents*
     6. List API ................................ |harpoon-list-api|
     7. Menu .................................... |harpoon-menu|
     8. Extensions .............................. |harpoon-extensions|
-    9. Telescope ............................... |harpoon-telescope|
+    9. Commands ................................ |harpoon-commands|
    10. Data ................................... |harpoon-data|
    11. Logger ................................. |harpoon-logger|
 
@@ -19,7 +19,7 @@ CONTENTS                                                    *harpoon-contents*
 1. INTRODUCTION                                         *harpoon-introduction*
 
 Harpoon keeps lists of items, by default the files you work on, per project.
-Requires Neovim >= 0.12. telescope.nvim is optional.
+Requires Neovim >= 0.12.
 
 ==============================================================================
 2. SETUP                                                        *harpoon-setup*
@@ -207,8 +207,7 @@ Events and their arguments:
     `REMOVE`            `{ list, item, idx }`
     `REPLACE`           `{ list, item, idx }`
     `SELECT`            `{ list, item, idx }`
-    `LIST_CHANGE`       none; the list changed in bulk (menu save, clear,
-                        Telescope reorder)
+    `LIST_CHANGE`       none; the list changed in bulk (menu save, clear)
     `LIST_CREATED`      the list, when first created
     `LIST_READ`         the list, when fetched again
     `SETUP_CALLED`      the config, after `setup`
@@ -236,20 +235,23 @@ Built-in extensions live in `require("harpoon.extensions").builtins`: >lua
     Run the Ex command {cmd} after each `NAVIGATE`.
 
 ==============================================================================
-9. TELESCOPE                                                *harpoon-telescope*
+9. COMMANDS                                       *harpoon-commands* *:Harpoon*
 
-With telescope.nvim installed, load the extension and open the picker: >lua
+:Harpoon {subcommand} [{arg}]
+    Acts on the default list. Subcommands:
 
-    require("telescope").load_extension("harpoon")
-<
->vim
-    :Telescope harpoon marks
-<
-The picker lists the default list. Mappings, in insert and normal mode:
+    `add`        Add the current buffer.
+    `remove`     Remove the current buffer.
+    `menu`       Toggle the quick menu.
+    `select` {N} Select item {N}, a positive integer.
+    `next`       Select the next item.
+    `prev`       Select the previous item.
+    `clear`      Remove every item.
+    `prune`      Remove items whose file no longer exists. Other items keep
+                 their numbers.
+    `pick`       Choose an item with |vim.ui.select()|.
 
-    `<C-d>`   Delete the selected marks after a confirmation prompt.
-    `<C-k>`   Move the selected mark up.
-    `<C-j>`   Move the selected mark down.
+`:checkhealth harpoon` checks the setup and the saved data.
 
 ==============================================================================
 10. DATA                                                         *harpoon-data*

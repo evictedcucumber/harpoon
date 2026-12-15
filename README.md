@@ -15,12 +15,11 @@ Mark the files you work on most and jump to them with a single key.
 - Jump to a mark by number, or cycle to the next and previous one.
 - Marks are saved per project and restored with the cursor position.
 - Any number of named lists, with custom actions beyond opening files.
-- Optional [telescope.nvim](https://github.com/nvim-telescope/telescope.nvim) picker.
+- A `:Harpoon` command, with a picker and pruning of deleted files, and `:checkhealth harpoon`.
 
 ## Requirements
 
 - Neovim >= 0.12
-- Optional: telescope.nvim, for `:Telescope harpoon marks`
 
 ## Installation
 
@@ -46,7 +45,7 @@ vim.keymap.set("n", "<C-S-P>", function() harpoon:list():prev() end)
 vim.keymap.set("n", "<C-S-N>", function() harpoon:list():next() end)
 ```
 
-See `:help harpoon` for configuration, lists, extensions and the Telescope picker.
+See `:help harpoon` for configuration, lists, commands and extensions.
 
 ## Development
 

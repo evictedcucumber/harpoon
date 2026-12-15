@@ -1,0 +1,269 @@
+*harpoon.txt*  Mark files and jump to them with a single key
+
+==============================================================================
+CONTENTS                                                    *harpoon-contents*
+
+    1. Introduction ............................ |harpoon-introduction|
+    2. Setup ................................... |harpoon-setup|
+    3. Settings ................................ |harpoon-settings|
+    4. List configuration ...................... |harpoon-list-config|
+    5. Lists ................................... |harpoon-lists|
+    6. List API ................................ |harpoon-list-api|
+    7. Menu .................................... |harpoon-menu|
+    8. Extensions .............................. |harpoon-extensions|
+    9. Telescope ............................... |harpoon-telescope|
+   10. Data ................................... |harpoon-data|
+   11. Logger ................................. |harpoon-logger|
+
+==============================================================================
+1. INTRODUCTION                                         *harpoon-introduction*
+
+Harpoon keeps lists of items, by default the files you work on, per project.
+Requires Neovim >= 0.12. telescope.nvim is optional.
+
+==============================================================================
+2. SETUP                                                        *harpoon-setup*
+
+Call setup with a colon. The dot form `require("harpoon").setup()` does not
+work. With lazy.nvim use `config = function() ... end`, not `opts`. >lua
+
+    local harpoon = require("harpoon")
+    harpoon:setup({
+        settings = { save_on_toggle = true },
+        default = {},
+        my_list = {},
+    })
+<
+The config table has three kinds of keys:
+
+    `settings`   plugin-wide |harpoon-settings|
+    `default`    |harpoon-list-config| used by every list
+    `{name}`     |harpoon-list-config| for the list called {name}, overriding
+                 `default`
+
+Setup can be called more than once; later calls merge into the earlier
+config. Wrong types are rejected with an error.
+
+==============================================================================
+3. SETTINGS                                                  *harpoon-settings*
+
+`save_on_toggle` (boolean, default `false`)
+    Save the menu when it is closed with |harpoon-toggle_quick_menu|.
+
+`sync_on_ui_close` (boolean, default `false`)
+    Write the lists to disk whenever the menu is saved.
+
+`key` (function returning string, default `vim.uv.cwd`)
+    Identifies the project. Lists are stored and loaded per key.
+
+==============================================================================
+4. LIST CONFIGURATION                                       *harpoon-list-config*
+
+These fields go in `default` or in a named list. A named list inherits the
+fields it does not set from `default`.
+
+`select_with_nil` (boolean, default `false`)
+    Call `select` even if the selected slot is empty.
+
+`encode` (function(item): string, or `false`, default `vim.json.encode`)
+    Serialises an item for storage. Set to `false` to never store the list.
+
+`decode` (function(string): item, default `vim.json.decode`)
+    Reads a stored item. Items that fail to decode, or whose `value` is not a
+    string, are dropped.
+
+`display` (function(item): string, default returns `item.value`)
+    Text shown for an item in the menu.
+
+`select` (function(item?, list, options?), default opens the file)
+    Called when an item is selected. The default opens the file in the
+    current window, restores the cursor position, and honours
+    `options.split`, `options.vsplit` and `options.tabedit`.
+
+`equals` (function(a, b): boolean, default compares `value`)
+    Decides whether two items are the same, to avoid duplicates.
+
+`create_list_item` (function(config, name?): item?)
+    Builds an item. Called without `name` for the current buffer and with the
+    menu line when a line is typed in the menu. Return `nil` to add nothing.
+    The default returns `nil` for non-file buffers such as terminals.
+
+`get_root_dir` (function(): string, default `vim.uv.cwd`)
+    Paths of the default items are stored relative to this directory.
+
+`BufLeave` (function(event, list))
+    Called on `BufLeave`. The default saves the cursor position of the file.
+
+`VimLeavePre` (function(event, list))
+    Called on `VimLeavePre`, before the lists are written. Errors are
+    reported and do not stop the other lists.
+
+An item is a table `{ value = any, context = any }`. Default items are
+`{ value = "path", context = { row = 1, col = 0 } }`.
+
+==============================================================================
+5. LISTS                                                        *harpoon-lists*
+
+`harpoon:list({name})` returns the list called {name}, creating it on first
+use. Without a name it returns the default list of files. >lua
+
+    local files = harpoon:list()
+    local notes = harpoon:list("notes")
+<
+Lists are separate per project |harpoon-settings| `key`.
+
+==============================================================================
+6. LIST API                                                   *harpoon-list-api*
+
+Methods are called with a colon. {item} defaults to the current buffer.
+
+`list:add({item?})`                                           *harpoon-add*
+    Add to the first empty slot. Does nothing if already present.
+
+`list:prepend({item?})`                                    *harpoon-prepend*
+    Add at the front, shifting the others. Does nothing if already present.
+
+`list:remove({item?})`                                      *harpoon-remove*
+    Remove the matching item.
+
+`list:remove_at({index})`                                *harpoon-remove_at*
+    Remove the item in slot {index}.
+
+`list:replace_at({index}, {item?})`                     *harpoon-replace_at*
+    Put the item in slot {index}. If it was elsewhere in the list, that slot
+    is emptied. {index} must be an integer >= 1.
+
+`list:select({index}, {options?})`                          *harpoon-select*
+    Select the item in slot {index} using the list's `select`. {options} is
+    passed to it: `{ split = true }`, `{ vsplit = true }` or
+    `{ tabedit = true }` with the default `select`.
+
+`list:next({opts?})`, `list:prev({opts?})`            *harpoon-next* *harpoon-prev*
+    Select the next or previous item. With `{ ui_nav_wrap = true }` they wrap
+    around at the ends; otherwise they stop at the first or last item.
+
+`list:clear()`                                              *harpoon-clear*
+    Remove every item.
+
+`list:get({index})`                                           *harpoon-get*
+    Return the item in slot {index}, or `nil`.
+
+`list:get_by_value({value})`                         *harpoon-get_by_value*
+    Return the item whose `value` is {value} and its index, or `nil`.
+
+`list:length()`                                            *harpoon-length*
+    Return the number of slots in use, counting empty slots before the last
+    item.
+
+`list:display()`
+    Return the displayed text of every slot.
+
+==============================================================================
+7. MENU                                                          *harpoon-menu*
+
+                                                  *harpoon-toggle_quick_menu*
+`harpoon.ui:toggle_quick_menu({list?}, {opts?})`
+    Open the menu for {list}, or close it when open. The menu is a buffer
+    with one item per line. Edit the lines to reorder, delete or add items.
+    {opts} is a table:
+
+    `border`          Passed to |nvim_open_win()|. Defaults to 'winborder',
+                      or `"single"` when that is empty.
+    `title`           Window title. Default `"Harpoon"`. Not used when the
+                      border is `"none"`.
+    `title_pos`       Passed to |nvim_open_win()|. Default `"left"`.
+    `ui_width_ratio`  Width as a ratio of the editor width. Default 0.62569.
+    `ui_max_width`    Maximum width in columns.
+    `height_in_lines` Height in lines. Default 8.
+
+Menu mappings:
+
+    `<CR>`    Select the item under the cursor.
+    `q`       Close the menu without saving.
+    `<Esc>`   Close the menu without saving.
+    `:w`      Save the edited lines to the list and close the menu.
+
+Closing with |harpoon-settings| `save_on_toggle` set saves the menu first.
+Leaving the menu buffer closes it.
+
+To open an item in a split, call `harpoon.ui:select_menu_item({options})` from
+your own mapping, where {options} is as for |harpoon-select|.
+
+==============================================================================
+8. EXTENSIONS                                              *harpoon-extensions*
+
+`harpoon:extend({extension})` registers a table of event handlers. Handler
+errors are logged and do not interrupt Harpoon. >lua
+
+    harpoon:extend({
+        ADD = function(cx) print(cx.item.value) end,
+    })
+<
+Events and their arguments:
+
+    `ADD`               `{ list, item, idx }`
+    `REMOVE`            `{ list, item, idx }`
+    `REPLACE`           `{ list, item, idx }`
+    `SELECT`            `{ list, item, idx }`
+    `LIST_CHANGE`       none; the list changed in bulk (menu save, clear,
+                        Telescope reorder)
+    `LIST_CREATED`      the list, when first created
+    `LIST_READ`         the list, when fetched again
+    `SETUP_CALLED`      the config, after `setup`
+    `NAVIGATE`          `{ buffer }`, after the default `select` opens a file
+    `POSITION_UPDATED`  the item whose cursor position changed
+    `UI_CREATE`         `{ win_id, bufnr, current_file, contents }`, when the
+                        menu opens
+
+Built-in extensions live in `require("harpoon.extensions").builtins`: >lua
+
+    local builtins = require("harpoon.extensions").builtins
+    harpoon:extend(builtins.navigate_with_number())
+    harpoon:extend(builtins.highlight_current_file())
+    harpoon:extend(builtins.command_on_nav("UfoEnableFold"))
+<
+`navigate_with_number()`
+    In the menu, `1` to `9` select the item on that line.
+
+`highlight_current_file()`
+    In the menu, highlight the line of the current file and move the cursor
+    to it.
+
+`command_on_nav({cmd})`
+    Run the Ex command {cmd} after each `NAVIGATE`.
+
+==============================================================================
+9. TELESCOPE                                                *harpoon-telescope*
+
+With telescope.nvim installed, load the extension and open the picker: >lua
+
+    require("telescope").load_extension("harpoon")
+<
+>vim
+    :Telescope harpoon marks
+<
+The picker lists the default list. Mappings, in insert and normal mode:
+
+    `<C-d>`   Delete the selected marks after a confirmation prompt.
+    `<C-k>`   Move the selected mark up.
+    `<C-j>`   Move the selected mark down.
+
+==============================================================================
+10. DATA                                                         *harpoon-data*
+
+Lists are saved when the menu changes them and when Neovim exits, in
+`stdpath("data")/harpoon/`, one JSON file per project |harpoon-settings| `key`.
+A corrupt file is renamed to `<name>.json.bad` and the project starts with
+empty lists.
+
+==============================================================================
+11. LOGGER                                                     *harpoon-logger*
+
+Harpoon keeps its last 50 log lines in memory. Show them in a scratch buffer
+with: >vim
+
+    :lua require("harpoon").logger:show()
+<
+Include this output in bug reports.
+
+ vim:tw=78:ts=8:ft=help:norl:

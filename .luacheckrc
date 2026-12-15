@@ -1,3 +1,4 @@
-std = luajit
+std = "luajit"
 codes = true
-read_globals = { "vim" }
+-- vim.bo, vim.wo and similar are written to set options
+globals = { "vim" }

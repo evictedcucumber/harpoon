@@ -75,7 +75,7 @@ end
 ---@param toggle_opts HarpoonToggleOptions
 ---@return number win_id
 ---@return number bufnr
-function HarpoonUI:_create_window(toggle_opts)
+local function create_window(toggle_opts)
     local width =
         math.floor(vim.o.columns * (toggle_opts.ui_width_ratio or 0.62569))
     if toggle_opts.ui_max_width then
@@ -132,7 +132,7 @@ function HarpoonUI:toggle_quick_menu(list, opts)
     local current_file = vim.api.nvim_buf_get_name(0)
 
     Logger:log("ui#toggle_quick_menu#opening", list.name)
-    local win_id, bufnr = self:_create_window(opts or {})
+    local win_id, bufnr = create_window(opts or {})
 
     self.win_id = win_id
     self.bufnr = bufnr

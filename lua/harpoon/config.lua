@@ -154,11 +154,10 @@ function M.get_default_config()
                     if row ~= context.row or col ~= context.col then
                         context.row = row
                         context.col = col
+                        local _, idx = list:get_by_value(list_item.value)
                         Extensions.extensions:emit(
                             Extensions.event_names.POSITION_UPDATED,
-                            {
-                                list_item = list_item,
-                            }
+                            { list = list, item = list_item, idx = idx }
                         )
                     end
                 end
@@ -223,7 +222,7 @@ function M.get_default_config()
                     vim.api.nvim_buf_get_name(arg.buf),
                     list.config.get_root_dir()
                 )
-                local item = list:get_by_value(bufname)
+                local item, idx = list:get_by_value(bufname)
                 local winid = vim.fn.bufwinid(arg.buf)
                 if not item or winid == -1 then
                     return
@@ -248,7 +247,7 @@ function M.get_default_config()
 
                 Extensions.extensions:emit(
                     Extensions.event_names.POSITION_UPDATED,
-                    item
+                    { list = list, item = item, idx = idx }
                 )
             end,
         },

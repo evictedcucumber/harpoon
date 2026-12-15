@@ -54,7 +54,7 @@ local function same_items(a, b)
     return vim.deep_equal(vim.tbl_map(decode, a), vim.tbl_map(decode, b))
 end
 
---- Reads and decodes a data file. A corrupt file is moved to `<path>.bad`.
+--- Reads and decodes a data file. A corrupt file is moved to `<path>.bad`, or `<path>.bad.<time>` if that exists.
 ---@param path string
 ---@return table? raw empty when the file is missing or corrupt, nil when it cannot be read
 ---@return string? err
@@ -75,6 +75,15 @@ local function read_file(path)
     end
 
     local bad_path = path .. ".bad"
+    if uv.fs_stat(bad_path) then
+        local stamped = ("%s.bad.%d"):format(path, os.time())
+        bad_path = stamped
+        local n = 0
+        while uv.fs_stat(bad_path) do
+            n = n + 1
+            bad_path = ("%s.%d"):format(stamped, n)
+        end
+    end
     local renamed, err = uv.fs_rename(path, bad_path)
     if not renamed then
         return nil,

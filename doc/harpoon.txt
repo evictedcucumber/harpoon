@@ -211,7 +211,8 @@ Events and their arguments:
     `LIST_READ`         the list, when fetched again
     `SETUP_CALLED`      the config, after `setup`
     `NAVIGATE`          `{ buffer }`, after the default `select` opens a file
-    `POSITION_UPDATED`  the item whose cursor position changed
+    `POSITION_UPDATED`  `{ list, item, idx }`, when an item's cursor position
+                        changed
     `UI_CREATE`         `{ win_id, bufnr, current_file, contents }`, when the
                         menu opens
 
@@ -253,8 +254,8 @@ The picker lists the default list. Mappings, in insert and normal mode:
 
 Lists are saved when the menu changes them and when Neovim exits, in
 `stdpath("data")/harpoon/`, one JSON file per project |harpoon-settings| `key`.
-A corrupt file is renamed to `<name>.json.bad` and the project starts with
-empty lists.
+A corrupt file is renamed to `<name>.json.bad` (`<name>.json.bad.<time>` if
+that exists) and the project starts with empty lists.
 
 ==============================================================================
 11. LOGGER                                                     *harpoon-logger*

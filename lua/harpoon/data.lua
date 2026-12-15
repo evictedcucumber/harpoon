@@ -8,9 +8,11 @@ local function notify(msg, level)
     vim.notify("harpoon: " .. msg, level or vim.log.levels.ERROR)
 end
 
+local M = {}
+
 ---@param key string
 ---@return string
-local function key_path(key)
+function M.key_path(key)
     return vim.fs.joinpath(data_path, vim.fn.sha256(key) .. ".json")
 end
 
@@ -123,8 +125,6 @@ local function write_file(path, contents)
     error(err, 0)
 end
 
-local M = {}
-
 function M.info()
     return {
         data_path = data_path,
@@ -159,7 +159,7 @@ function Data:_load(key)
         return self._data[key]
     end
 
-    local path = key_path(key)
+    local path = M.key_path(key)
     local raw, err = read_file(path)
     if not raw then
         self._unwritable[key] = true
@@ -233,7 +233,7 @@ end
 ---@param lists {[string]: string[]}
 ---@param dirty {[string]: true}
 local function write_key(key, lists, dirty)
-    local path = key_path(key)
+    local path = M.key_path(key)
     local raw, err = read_file(path)
     if not raw then
         error(err, 0)
@@ -256,7 +256,7 @@ function Data:sync()
         if ok then
             self._dirty[key] = nil
         else
-            notify(("cannot save %s: %s"):format(key_path(key), err))
+            notify(("cannot save %s: %s"):format(M.key_path(key), err))
         end
     end
 end

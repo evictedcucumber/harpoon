@@ -81,7 +81,8 @@ end
 function Builtins.highlight_current_file()
     return {
         UI_CREATE = function(cx)
-            local current = vim.fs.relpath(vim.uv.cwd(), cx.current_file)
+            local root = require("harpoon").ui.active_list.config.get_root_dir()
+            local current = vim.fs.relpath(root, cx.current_file)
                 or cx.current_file
             for line_number, file in ipairs(cx.contents) do
                 if file ~= "" and file == current then

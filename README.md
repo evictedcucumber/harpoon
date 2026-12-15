@@ -24,24 +24,9 @@ Mark the files you work on most and jump to them with a single key.
 
 ## Installation
 
-With `vim.pack`:
-
 ```lua
 vim.pack.add({ "https://github.com/evictedcucumber/harpoon" })
 ```
-
-With [lazy.nvim](https://github.com/folke/lazy.nvim):
-
-```lua
-{
-    "evictedcucumber/harpoon",
-    config = function()
-        require("harpoon"):setup()
-    end,
-}
-```
-
-`setup` must be called with a colon: `require("harpoon"):setup()`.
 
 ## Setup
 
@@ -62,6 +47,15 @@ vim.keymap.set("n", "<C-S-N>", function() harpoon:list():next() end)
 ```
 
 See `:help harpoon` for configuration, lists, extensions and the Telescope picker.
+
+## Development
+
+The Nix flake provides Neovim, stylua, luacheck and just. Enter it with
+`nix develop`, or run `direnv allow` once to load it on `cd`.
+
+```bash
+just check
+```
 
 ## Credits
 

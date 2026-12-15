@@ -38,6 +38,7 @@ function M.setup_autocmds_and_keymaps(bufnr)
         buffer = bufnr,
         callback = function()
             require("harpoon").ui:save()
+            vim.bo[bufnr].modified = false
             vim.schedule(function()
                 require("harpoon").logger:log("toggle by BufWriteCmd")
                 require("harpoon").ui:toggle_quick_menu()

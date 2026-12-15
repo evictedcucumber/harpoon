@@ -141,6 +141,7 @@ function HarpoonUI:toggle_quick_menu(list, opts)
     local contents = list:display()
 
     vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, contents)
+    vim.bo[bufnr].modified = false
 
     Extensions.extensions:emit(Extensions.event_names.UI_CREATE, {
         win_id = win_id,

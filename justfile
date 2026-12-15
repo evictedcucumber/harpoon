@@ -6,13 +6,13 @@ default:
 
 # Format Lua sources
 fmt:
-    stylua lua/
+    stylua lua/ plugin/
 
 # Lint Lua sources
 lint:
-    luacheck lua/
+    luacheck lua/ plugin/
 
 # Check formatting and lint
 check:
-    stylua --check lua/
-    luacheck lua/
+    stylua --check lua/ plugin/
+    luacheck lua/ plugin/

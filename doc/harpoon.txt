@@ -105,7 +105,8 @@ An item is a table `{ value = any, context = any }`. Default items are
 5. LISTS                                                        *harpoon-lists*
 
 `harpoon:list({name})` returns the list called {name}, creating it on first
-use. Without a name it returns the default list of files. >lua
+use. Without a name it returns the default list of files. `settings` and
+`default` are reserved and cannot name a list. >lua
 
     local files = harpoon:list()
     local notes = harpoon:list("notes")
@@ -139,8 +140,9 @@ Methods are called with a colon. {item} defaults to the current buffer.
     `{ tabedit = true }` with the default `select`.
 
 `list:next({opts?})`, `list:prev({opts?})`            *harpoon-next* *harpoon-prev*
-    Select the next or previous item. With `{ ui_nav_wrap = true }` they wrap
-    around at the ends; otherwise they stop at the first or last item.
+    Select the next or previous item, skipping empty slots unless
+    `select_with_nil` is set. With `{ ui_nav_wrap = true }` they wrap around
+    at the ends; otherwise they stop at the first or last item.
 
 `list:clear()`                                              *harpoon-clear*
     Remove every item.

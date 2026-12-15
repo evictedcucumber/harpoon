@@ -327,34 +327,35 @@ function HarpoonList:select(index, options)
     end
 end
 
+--- Selects the nearest item in direction {dir}, skipping empty slots unless
+--- `select_with_nil` is set.
+--- @param dir 1|-1
+--- @param wrap boolean?
+function HarpoonList:_step(dir, wrap)
+    local idx = math.max(0, math.min(self._index, self._length + 1))
+    for _ = 1, self._length do
+        idx = idx + dir
+        if idx < 1 or idx > self._length then
+            if not wrap then
+                return
+            end
+            idx = idx < 1 and self._length or 1
+        end
+        if self.items[idx] ~= nil or self.config.select_with_nil then
+            self:select(idx)
+            return
+        end
+    end
+end
+
 --- @param opts? HarpoonNavOptions
 function HarpoonList:next(opts)
-    if self._length == 0 then
-        return
-    end
-    opts = opts or {}
-
-    self._index = self._index + 1
-    if self._index > self._length then
-        self._index = opts.ui_nav_wrap and 1 or self._length
-    end
-
-    self:select(self._index)
+    self:_step(1, (opts or {}).ui_nav_wrap)
 end
 
 --- @param opts? HarpoonNavOptions
 function HarpoonList:prev(opts)
-    if self._length == 0 then
-        return
-    end
-    opts = opts or {}
-
-    self._index = self._index - 1
-    if self._index < 1 then
-        self._index = opts.ui_nav_wrap and self._length or 1
-    end
-
-    self:select(self._index)
+    self:_step(-1, (opts or {}).ui_nav_wrap)
 end
 
 --- @return string[]

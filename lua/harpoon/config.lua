@@ -1,11 +1,17 @@
 local Extensions = require("harpoon.extensions")
 local Logger = require("harpoon.logger")
-local Path = require("plenary.path")
+
+---@param buf_name string
+---@param root string
+---@return string
 local function normalize_path(buf_name, root)
-    return Path:new(buf_name):make_relative(root)
+    local relative = vim.fs.relpath(root, buf_name)
+    return relative ~= nil and relative ~= "." and relative or buf_name
 end
-local function to_exact_name(value)
-    return "^" .. value .. "$"
+
+---@return string
+local function cwd()
+    return vim.uv.cwd() or vim.fn.getcwd()
 end
 
 local M = {}
@@ -18,12 +24,12 @@ M.DEFAULT_LIST = DEFAULT_LIST
 
 ---@class HarpoonPartialConfigItem
 ---@field select_with_nil? boolean defaults to false
----@field encode? (fun(list_item: HarpoonListItem): string) | boolean
+---@field encode? (fun(list_item: HarpoonListItem): string) | false false keeps the list out of the data file
 ---@field decode? (fun(obj: string): any)
 ---@field display? (fun(list_item: HarpoonListItem): string)
 ---@field select? (fun(list_item?: HarpoonListItem, list: HarpoonList, options: any?): nil)
 ---@field equals? (fun(list_line_a: HarpoonListItem, list_line_b: HarpoonListItem): boolean)
----@field create_list_item? fun(config: HarpoonPartialConfigItem, item: any?): HarpoonListItem
+---@field create_list_item? fun(config: HarpoonPartialConfigItem, item: any?): HarpoonListItem?
 ---@field BufLeave? fun(evt: any, list: HarpoonList): nil
 ---@field VimLeavePre? fun(evt: any, list: HarpoonList): nil
 ---@field get_root_dir? fun(): string
@@ -48,6 +54,8 @@ M.DEFAULT_LIST = DEFAULT_LIST
 ---@field settings? HarpoonPartialSettings
 ---@field [string] HarpoonPartialConfigItem
 
+---@param config HarpoonConfig
+---@param name string
 ---@return HarpoonPartialConfigItem
 function M.get_config(config, name)
     return vim.tbl_extend("force", {}, config.default, config[name] or {})
@@ -56,19 +64,15 @@ end
 ---@return HarpoonConfig
 function M.get_default_config()
     return {
-
         settings = {
             save_on_toggle = false,
             sync_on_ui_close = false,
 
-            key = function()
-                return vim.loop.cwd()
-            end,
+            key = cwd,
         },
 
         default = {
-
-            --- select_with_nill allows for a list to call select even if the provided item is nil
+            --- select_with_nil allows for a list to call select even if the provided item is nil
             select_with_nil = false,
 
             ---@param obj HarpoonListItem
@@ -106,18 +110,19 @@ function M.get_default_config()
 
                 options = options or {}
 
-                local bufnr = vim.fn.bufnr(to_exact_name(list_item.value))
-                local set_position = false
-                if bufnr == -1 then -- must create a buffer!
-                    set_position = true
-                    -- bufnr = vim.fn.bufnr(list_item.value, true)
-                    bufnr = vim.fn.bufadd(list_item.value)
-                end
-                if not vim.api.nvim_buf_is_loaded(bufnr) then
+                local bufnr = vim.fn.bufadd(list_item.value)
+                local restore_position = not vim.api.nvim_buf_is_loaded(bufnr)
+                if restore_position then
+                    if not vim.uv.fs_stat(list_item.value) then
+                        vim.notify(
+                            ("harpoon: %s does not exist"):format(
+                                list_item.value
+                            ),
+                            vim.log.levels.WARN
+                        )
+                    end
                     vim.fn.bufload(bufnr)
-                    vim.api.nvim_set_option_value("buflisted", true, {
-                        buf = bufnr,
-                    })
+                    vim.bo[bufnr].buflisted = true
                 end
 
                 if options.vsplit then
@@ -130,31 +135,25 @@ function M.get_default_config()
 
                 vim.api.nvim_set_current_buf(bufnr)
 
-                if set_position then
-                    local lines = vim.api.nvim_buf_line_count(bufnr)
+                if restore_position then
+                    local context = list_item.context
+                    local row = math.min(
+                        math.max(context.row, 1),
+                        vim.api.nvim_buf_line_count(bufnr)
+                    )
+                    local line = vim.api.nvim_buf_get_lines(
+                        bufnr,
+                        row - 1,
+                        row,
+                        false
+                    )[1]
+                    local col = math.min(math.max(context.col, 0), #line)
 
-                    local edited = false
-                    if list_item.context.row > lines then
-                        list_item.context.row = lines
-                        edited = true
-                    end
+                    vim.api.nvim_win_set_cursor(0, { row, col })
 
-                    local row = list_item.context.row
-                    local row_text =
-                        vim.api.nvim_buf_get_lines(0, row - 1, row, false)
-                    local col = #row_text[1]
-
-                    if list_item.context.col > col then
-                        list_item.context.col = col
-                        edited = true
-                    end
-
-                    vim.api.nvim_win_set_cursor(0, {
-                        list_item.context.row or 1,
-                        list_item.context.col or 0,
-                    })
-
-                    if edited then
+                    if row ~= context.row or col ~= context.col then
+                        context.row = row
+                        context.col = col
                         Extensions.extensions:emit(
                             Extensions.event_names.POSITION_UPDATED,
                             {
@@ -181,28 +180,30 @@ function M.get_default_config()
                 return list_item_a.value == list_item_b.value
             end,
 
-            get_root_dir = function()
-                return vim.loop.cwd()
-            end,
+            get_root_dir = cwd,
 
+            --- nil for buffers that are not normal files, such as terminals
             ---@param config HarpoonPartialConfigItem
             ---@param name? any
-            ---@return HarpoonListItem
+            ---@return HarpoonListItem?
             create_list_item = function(config, name)
-                name = name
-                    or normalize_path(
-                        vim.api.nvim_buf_get_name(
-                            vim.api.nvim_get_current_buf()
-                        ),
-                        config.get_root_dir()
-                    )
+                local buf_name = vim.api.nvim_buf_get_name(0)
+                local current_name =
+                    normalize_path(buf_name, config.get_root_dir())
+                if name == nil then
+                    if buf_name == "" or vim.bo.buftype ~= "" then
+                        return nil
+                    end
+                    name = current_name
+                end
+                if name == "" then
+                    return nil
+                end
 
                 Logger:log("config_default#create_list_item", name)
 
-                local bufnr = vim.fn.bufnr(name, false)
-
                 local pos = { 1, 0 }
-                if bufnr ~= -1 then
+                if name == current_name then
                     pos = vim.api.nvim_win_get_cursor(0)
                 end
 
@@ -218,38 +219,87 @@ function M.get_default_config()
             ---@param arg {buf: number}
             ---@param list HarpoonList
             BufLeave = function(arg, list)
-                local bufnr = arg.buf
                 local bufname = normalize_path(
-                    vim.api.nvim_buf_get_name(bufnr),
+                    vim.api.nvim_buf_get_name(arg.buf),
                     list.config.get_root_dir()
                 )
                 local item = list:get_by_value(bufname)
-
-                if item then
-                    local pos = vim.api.nvim_win_get_cursor(0)
-
-                    Logger:log(
-                        "config_default#BufLeave updating position",
-                        bufnr,
-                        bufname,
-                        item,
-                        "to position",
-                        pos
-                    )
-
-                    item.context.row = pos[1]
-                    item.context.col = pos[2]
-
-                    Extensions.extensions:emit(
-                        Extensions.event_names.POSITION_UPDATED,
-                        item
-                    )
+                local winid = vim.fn.bufwinid(arg.buf)
+                if not item or winid == -1 then
+                    return
                 end
-            end,
 
-            autocmds = { "BufLeave" },
+                local row, col = unpack(vim.api.nvim_win_get_cursor(winid))
+                if item.context.row == row and item.context.col == col then
+                    return
+                end
+
+                Logger:log(
+                    "config_default#BufLeave updating position",
+                    arg.buf,
+                    bufname,
+                    item,
+                    "to position",
+                    { row, col }
+                )
+
+                item.context.row = row
+                item.context.col = col
+
+                Extensions.extensions:emit(
+                    Extensions.event_names.POSITION_UPDATED,
+                    item
+                )
+            end,
         },
     }
+end
+
+local LIST_FUNCTION_FIELDS = {
+    "decode",
+    "display",
+    "select",
+    "equals",
+    "create_list_item",
+    "BufLeave",
+    "VimLeavePre",
+    "get_root_dir",
+}
+
+---@param name string
+---@param list_config HarpoonPartialConfigItem
+local function validate_list_config(name, list_config)
+    vim.validate(name, list_config, "table")
+    vim.validate(
+        name .. ".select_with_nil",
+        list_config.select_with_nil,
+        "boolean",
+        true
+    )
+    vim.validate(name .. ".encode", list_config.encode, function(encode)
+        return encode == nil or encode == false or type(encode) == "function"
+    end, "a function or false")
+    for _, field in ipairs(LIST_FUNCTION_FIELDS) do
+        vim.validate(name .. "." .. field, list_config[field], "function", true)
+    end
+end
+
+---@param settings HarpoonPartialSettings
+local function validate_settings(settings)
+    vim.validate("settings", settings, "table")
+    vim.validate("settings.key", settings.key, "function", true)
+    vim.validate(
+        "settings.save_on_toggle",
+        settings.save_on_toggle,
+        "boolean",
+        true
+    )
+    vim.validate(
+        "settings.sync_on_ui_close",
+        settings.sync_on_ui_close,
+        "boolean",
+        true
+    )
 end
 
 ---@param partial_config HarpoonPartialConfig?
@@ -257,6 +307,14 @@ end
 ---@return HarpoonConfig
 function M.merge_config(partial_config, latest_config)
     partial_config = partial_config or {}
+    for k, v in pairs(partial_config) do
+        if k == "settings" then
+            validate_settings(v)
+        else
+            validate_list_config(k, v)
+        end
+    end
+
     local config = latest_config or M.get_default_config()
     for k, v in pairs(partial_config) do
         if k == "settings" then
@@ -266,15 +324,6 @@ function M.merge_config(partial_config, latest_config)
         else
             config[k] = vim.tbl_extend("force", config[k] or {}, v)
         end
-    end
-    return config
-end
-
----@param settings HarpoonPartialSettings
-function M.create_config(settings)
-    local config = M.get_default_config()
-    for k, v in ipairs(settings) do
-        config.settings[k] = v
     end
     return config
 end

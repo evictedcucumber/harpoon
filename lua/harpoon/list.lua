@@ -1,50 +1,56 @@
 local Logger = require("harpoon.logger")
-local utils = require("harpoon.utils")
 local Extensions = require("harpoon.extensions")
 
-local function guess_length(arr)
-    local last_known = #arr
-    for i = 1, 20 do
-        if arr[i] ~= nil and last_known < i then
-            last_known = i
-        end
-    end
-
-    return last_known
+---math.type is missing in LuaJIT.
+---@param n any
+---@return boolean
+local function is_integer(n)
+    return type(n) == "number" and n % 1 == 0
 end
 
-local function determine_length(arr, previous_length)
-    local idx = 0
-    for i = previous_length, 1, -1 do
-        if arr[i] ~= nil then
-            idx = i
-            break
+---@param arr table<integer, any>
+---@return integer
+local function max_index(arr)
+    local max = 0
+    for k in pairs(arr) do
+        if is_integer(k) then
+            max = math.max(max, k)
         end
     end
-    return idx
+    return max
+end
+
+---@param arr any[]
+---@param previous_length integer
+---@return integer
+local function determine_length(arr, previous_length)
+    for i = previous_length, 1, -1 do
+        if arr[i] ~= nil then
+            return i
+        end
+    end
+    return 0
 end
 
 --- @class HarpoonNavOptions
 --- @field ui_nav_wrap? boolean
 
 ---@param items any[]
+---@param length integer number of slots to search
 ---@param element any
----@param config HarpoonPartialConfigItem?
+---@param config? HarpoonPartialConfigItem uses `config.equals` when given
+---@return integer index of the element, or -1
 local function index_of(items, length, element, config)
     local equals = config and config.equals
         or function(a, b)
             return a == b
         end
-    local index = -1
     for i = 1, length do
-        local item = items[i]
-        if equals(element, item) then
-            index = i
-            break
+        if equals(element, items[i]) then
+            return i
         end
     end
-
-    return index
+    return -1
 end
 
 ---@param arr any[]
@@ -65,56 +71,70 @@ local function prepend_to_array(arr, value)
     return idx
 end
 
---- @class HarpoonItem
---- @field value string
---- @field context any
+---@param context any
+---@return boolean
+local function is_valid_context(context)
+    return type(context) == "table"
+        and is_integer(context.row)
+        and context.row >= 1
+        and is_integer(context.col)
+        and context.col >= 0
+end
 
 --- @class HarpoonList
 --- @field config HarpoonPartialConfigItem
 --- @field name string
---- @field _length number
---- @field _index number
---- @field items HarpoonItem[]
+--- @field _length integer
+--- @field _index integer
+--- @field items HarpoonListItem[]
+--- @field _undecodable string[] encoded items that could not be decoded, kept so they are not erased from the data file
 local HarpoonList = {}
 
 HarpoonList.__index = HarpoonList
+
+---@param config HarpoonPartialConfigItem
+---@param name string
+---@param items? HarpoonListItem[]
+---@return HarpoonList
 function HarpoonList:new(config, name, items)
     items = items or {}
     return setmetatable({
         items = items,
         config = config,
         name = name,
-        _length = guess_length(items),
+        _length = max_index(items),
         _index = 1,
+        _undecodable = {},
     }, self)
 end
 
----@return number
+---@return integer
 function HarpoonList:length()
     return self._length
 end
 
 function HarpoonList:clear()
     self.items = {}
+    self._undecodable = {}
     self._length = 0
+    Extensions.extensions:emit(Extensions.event_names.LIST_CHANGE)
 end
 
----@param item? HarpoonListItem
----@return HarpoonList
-function HarpoonList:append(item)
-    print("APPEND IS DEPRECATED -- PLEASE USE `add`")
-    return self:add(item)
-end
-
----@param idx number
----@param item? HarpoonListItem
+---@param idx integer
+---@param item? HarpoonListItem defaults to the current buffer
 function HarpoonList:replace_at(idx, item)
+    if not is_integer(idx) or idx < 1 then
+        error("HarpoonList:replace_at: idx must be an integer >= 1")
+    end
+
     item = item or self.config.create_list_item(self.config)
+    if item == nil then
+        return
+    end
+
     local current_idx = index_of(self.items, self._length, item, self.config)
-
     self.items[idx] = item
-
-    if current_idx ~= idx then
+    if current_idx ~= -1 and current_idx ~= idx then
         self.items[current_idx] = nil
     end
 
@@ -130,9 +150,13 @@ function HarpoonList:replace_at(idx, item)
     )
 end
 
----@param item? HarpoonListItem
+---@param item? HarpoonListItem defaults to the current buffer
+---@return HarpoonList
 function HarpoonList:add(item)
     item = item or self.config.create_list_item(self.config)
+    if item == nil then
+        return self
+    end
 
     local index = index_of(self.items, self._length, item, self.config)
     Logger:log("HarpoonList:add", { item = item, index = index })
@@ -160,9 +184,14 @@ function HarpoonList:add(item)
     return self
 end
 
+---@param item? HarpoonListItem defaults to the current buffer
 ---@return HarpoonList
 function HarpoonList:prepend(item)
     item = item or self.config.create_list_item(self.config)
+    if item == nil then
+        return self
+    end
+
     local index = index_of(self.items, self._length, item, self.config)
     Logger:log("HarpoonList:prepend", { item = item, index = index })
     if index == -1 then
@@ -180,57 +209,53 @@ function HarpoonList:prepend(item)
     return self
 end
 
+---@param item? HarpoonListItem defaults to the current buffer
 ---@return HarpoonList
 function HarpoonList:remove(item)
     item = item or self.config.create_list_item(self.config)
+    if item == nil then
+        return self
+    end
+
     for i = 1, self._length do
-        local v = self.items[i]
-        if self.config.equals(v, item) then
-            Logger:log("HarpoonList:remove", { item = item, index = i })
-            self.items[i] = nil
-            if i == self._length then
-                self._length = determine_length(self.items, self._length)
-            end
-            Extensions.extensions:emit(
-                Extensions.event_names.REMOVE,
-                { list = self, item = item, idx = i }
-            )
-            break
+        if self.config.equals(self.items[i], item) then
+            return self:remove_at(i)
         end
     end
     return self
 end
 
+---@param index integer
 ---@return HarpoonList
 function HarpoonList:remove_at(index)
-    if self.items[index] then
-        Logger:log(
-            "HarpoonList:removeAt",
-            { item = self.items[index], index = index }
-        )
+    local item = self.items[index]
+    if item then
+        Logger:log("HarpoonList:remove_at", { item = item, index = index })
         self.items[index] = nil
         if index == self._length then
             self._length = determine_length(self.items, self._length)
         end
         Extensions.extensions:emit(
             Extensions.event_names.REMOVE,
-            { list = self, item = self.items[index], idx = index }
+            { list = self, item = item, idx = index }
         )
     end
     return self
 end
 
+---@param index integer
+---@return HarpoonListItem?
 function HarpoonList:get(index)
     return self.items[index]
 end
 
+---@param value string
+---@return HarpoonListItem? item
+---@return integer? index
 function HarpoonList:get_by_value(value)
     local index = index_of(self.items, self._length, value, {
         equals = function(element, item)
-            if item == nil then
-                return false
-            end
-            return element == item.value
+            return item ~= nil and element == item.value
         end,
     })
     if index == -1 then
@@ -239,55 +264,55 @@ function HarpoonList:get_by_value(value)
     return self.items[index], index
 end
 
---- much inefficiencies.  dun care
+--- Replaces the list with the edited menu lines, emitting LIST_CHANGE if the
+--- displayed list differs.
 ---@param displayed string[]
----@param length number
+---@param length integer
 function HarpoonList:resolve_displayed(displayed, length)
-    local new_list = {}
+    local old_display = self:display()
+    local old_length = self._length
 
-    local list_displayed = self:display()
-
-    local change = 0
-    for i = 1, self._length do
-        local v = self.items[i]
-        local index = index_of(displayed, self._length, v)
-        if index == -1 then
-            change = change + 1
-        end
+    local slot_by_line = {}
+    for i = old_length, 1, -1 do
+        slot_by_line[old_display[i]] = i
     end
 
+    local new_list = {}
     for i = 1, length do
-        local v = displayed[i]
-        local index = index_of(list_displayed, self._length, v)
-        if utils.is_white_space(v) then
-            new_list[i] = nil
-        elseif index == -1 then
-            new_list[i] = self.config.create_list_item(self.config, v)
-            change = change + 1
-        else
-            local index_in_new_list =
-                index_of(new_list, length, self.items[index], self.config)
-
-            if index_in_new_list == -1 then
-                new_list[i] = self.items[index]
+        local line = displayed[i]
+        if vim.trim(line) ~= "" then
+            local slot = slot_by_line[line]
+            local item
+            if slot == nil then
+                item = self.config.create_list_item(self.config, line)
+            elseif
+                index_of(new_list, i - 1, self.items[slot], self.config) == -1
+            then
+                item = self.items[slot]
             end
-
-            if index ~= i then
-                change = change + 1
-            end
+            new_list[i] = item
         end
     end
 
     self.items = new_list
-    self._length = length
-    if change > 0 then
+    self._length = determine_length(new_list, length)
+
+    local changed = self._length ~= old_length
+    local new_display = self:display()
+    for i = 1, self._length do
+        changed = changed or new_display[i] ~= old_display[i]
+    end
+    if changed then
         Extensions.extensions:emit(Extensions.event_names.LIST_CHANGE)
     end
 end
 
+---@param index integer
+---@param options? HarpoonListFileOptions
 function HarpoonList:select(index, options)
     local item = self.items[index]
     if item or self.config.select_with_nil then
+        self._index = index
         Extensions.extensions:emit(
             Extensions.event_names.SELECT,
             { list = self, item = item, idx = index }
@@ -296,35 +321,31 @@ function HarpoonList:select(index, options)
     end
 end
 
----
 --- @param opts? HarpoonNavOptions
 function HarpoonList:next(opts)
+    if self._length == 0 then
+        return
+    end
     opts = opts or {}
 
     self._index = self._index + 1
     if self._index > self._length then
-        if opts.ui_nav_wrap then
-            self._index = 1
-        else
-            self._index = self._length
-        end
+        self._index = opts.ui_nav_wrap and 1 or self._length
     end
 
     self:select(self._index)
 end
 
----
 --- @param opts? HarpoonNavOptions
 function HarpoonList:prev(opts)
+    if self._length == 0 then
+        return
+    end
     opts = opts or {}
 
     self._index = self._index - 1
     if self._index < 1 then
-        if opts.ui_nav_wrap then
-            self._index = #self.items
-        else
-            self._index = 1
-        end
+        self._index = opts.ui_nav_wrap and self._length or 1
     end
 
     self:select(self._index)
@@ -341,27 +362,47 @@ function HarpoonList:display()
     return out
 end
 
---- @return string[]
+--- Encodes to a dense array, with vim.NIL for empty slots. Items that could
+--- not be decoded are appended unchanged.
+--- @return (string|vim.NIL)[]
 function HarpoonList:encode()
     local out = {}
-    for k, v in pairs(self.items) do
-        out[k] = self.config.encode(v)
+    for i = 1, self._length do
+        local item = self.items[i]
+        out[i] = item == nil and vim.NIL or self.config.encode(item)
     end
+    vim.list_extend(out, self._undecodable)
 
     return out
 end
 
---- @return HarpoonList
+--- Items that cannot be decoded are kept aside, hidden from the list.
 --- @param list_config HarpoonPartialConfigItem
 --- @param name string
---- @param items string[]
+--- @param items (string|vim.NIL)[]
+--- @return HarpoonList
 function HarpoonList.decode(list_config, name, items)
     local list_items = {}
-    for k, item in pairs(items) do
-        list_items[k] = item ~= vim.NIL and list_config.decode(item) or nil
+    local undecodable = {}
+    for k = 1, max_index(items) do
+        local encoded = items[k]
+        if encoded ~= nil and encoded ~= vim.NIL then
+            local ok, item = pcall(list_config.decode, encoded)
+            if ok and type(item) == "table" and item.value ~= nil then
+                if not is_valid_context(item.context) then
+                    item.context = { row = 1, col = 0 }
+                end
+                list_items[k] = item
+            else
+                Logger:log("HarpoonList.decode: keeping aside item", k, encoded)
+                table.insert(undecodable, encoded)
+            end
+        end
     end
 
-    return HarpoonList:new(list_config, name, list_items)
+    local list = HarpoonList:new(list_config, name, list_items)
+    list._undecodable = undecodable
+    return list
 end
 
 return HarpoonList

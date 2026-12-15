@@ -20,18 +20,15 @@ Harpoon.__index = Harpoon
 
 ---@param harpoon Harpoon
 local function sync_on_change(harpoon)
-    local function sync(_)
-        return function()
-            harpoon:sync()
-        end
+    local function sync()
+        harpoon:sync()
     end
 
     Extensions.extensions:add_listener({
-        ADD = sync("ADD"),
-        REMOVE = sync("REMOVE"),
-        REORDER = sync("REORDER"),
-        LIST_CHANGE = sync("LIST_CHANGE"),
-        POSITION_UPDATED = sync("POSITION_UPDATED"),
+        ADD = sync,
+        REMOVE = sync,
+        REPLACE = sync,
+        LIST_CHANGE = sync,
     })
 end
 
@@ -41,7 +38,7 @@ function Harpoon:new()
 
     local harpoon = setmetatable({
         config = config,
-        data = Data.Data:new(config),
+        data = Data.Data:new(),
         logger = Log,
         ui = Ui:new(config.settings),
         _extensions = Extensions.extensions,
@@ -97,16 +94,26 @@ function Harpoon:_for_each_list(cb)
     end
 end
 
+--- Writes the lists of every project seen in this session that changed.
 function Harpoon:sync()
-    local key = self.config.settings.key()
-    self:_for_each_list(function(list, _, list_name)
-        if list.config.encode == false then
-            return
+    for key, lists in pairs(self.lists) do
+        for name, list in pairs(lists) do
+            if list.config.encode ~= false then
+                local ok, encoded = pcall(list.encode, list)
+                if ok then
+                    self.data:update(key, name, encoded)
+                else
+                    vim.notify(
+                        ("harpoon: cannot encode list %s: %s"):format(
+                            name,
+                            encoded
+                        ),
+                        vim.log.levels.ERROR
+                    )
+                end
+            end
         end
-
-        local encoded = list:encode()
-        self.data:update(key, list_name, encoded)
-    end)
+    end
     self.data:sync()
 end
 
@@ -118,7 +125,8 @@ function Harpoon:info()
     }
 end
 
---- PLEASE DONT USE THIS OR YOU WILL BE FIRED
+---@private
+--- Returns the lists read or updated so far, for debugging.
 function Harpoon:dump()
     return self.data._data
 end
@@ -128,45 +136,45 @@ function Harpoon:extend(extension)
     self._extensions:add_listener(extension)
 end
 
-function Harpoon:__debug_reset()
-    require("plenary.reload").reload_module("harpoon")
-end
-
-local the_harpoon = Harpoon:new()
-
----@param self Harpoon
 ---@param partial_config HarpoonPartialConfig?
 ---@return Harpoon
-function Harpoon.setup(self, partial_config)
-    if self ~= the_harpoon then
-        ---@diagnostic disable-next-line: cast-local-type
-        partial_config = self
-        self = the_harpoon
-    end
-
-    ---@diagnostic disable-next-line: param-type-mismatch
+function Harpoon:setup(partial_config)
     self.config = Config.merge_config(partial_config, self.config)
-    self.data = Data.Data:new(self.config)
     self.ui:configure(self.config.settings)
+    for _, lists in pairs(self.lists) do
+        for name, list in pairs(lists) do
+            list.config = Config.get_config(self.config, name)
+        end
+    end
     self._extensions:emit(Extensions.event_names.SETUP_CALLED, self.config)
-
-    ---TODO: should we go through every seen list and update its config?
 
     if self.hooks_setup == false then
         vim.api.nvim_create_autocmd({ "BufLeave", "VimLeavePre" }, {
             group = HarpoonGroup,
             pattern = "*",
             callback = function(ev)
-                self:_for_each_list(function(list, config)
-                    local fn = config[ev.event]
-                    if fn ~= nil then
-                        fn(ev, list)
+                self:_for_each_list(function(list, config, name)
+                    local hook = config[ev.event]
+                    if hook == nil then
+                        return
                     end
 
-                    if ev.event == "VimLeavePre" then
-                        self:sync()
+                    local ok, err = pcall(hook, ev, list)
+                    if not ok then
+                        vim.notify(
+                            ("harpoon: %s hook of list %s failed: %s"):format(
+                                ev.event,
+                                name,
+                                err
+                            ),
+                            vim.log.levels.ERROR
+                        )
                     end
                 end)
+
+                if ev.event == "VimLeavePre" then
+                    self:sync()
+                end
             end,
         })
 
@@ -176,4 +184,4 @@ function Harpoon.setup(self, partial_config)
     return self
 end
 
-return the_harpoon
+return Harpoon:new()

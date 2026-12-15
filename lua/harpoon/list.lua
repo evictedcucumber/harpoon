@@ -284,7 +284,13 @@ function HarpoonList:resolve_displayed(displayed, length)
             local slot = slot_by_line[line]
             local item
             if slot == nil then
-                item = self.config.create_list_item(self.config, line)
+                local created = self.config.create_list_item(self.config, line)
+                if
+                    created == nil
+                    or index_of(new_list, i - 1, created, self.config) == -1
+                then
+                    item = created
+                end
             elseif
                 index_of(new_list, i - 1, self.items[slot], self.config) == -1
             then

@@ -13,6 +13,5 @@ lint:
     luacheck lua/ plugin/
 
 # Check formatting and lint
-check:
+check: lint
     stylua --check lua/ plugin/
-    luacheck lua/ plugin/

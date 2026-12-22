@@ -250,15 +250,20 @@ function HarpoonList:resolve_displayed(displayed)
     local old_display = self:display()
     local old_length = self._length
 
-    local slot_by_line = {}
+    local slots_by_line = {}
     for i = old_length, 1, -1 do
-        slot_by_line[old_display[i]] = i
+        local line = old_display[i]
+        slots_by_line[line] = slots_by_line[line] or {}
+        table.insert(slots_by_line[line], i)
     end
 
     local new_list = {}
     for i, line in ipairs(displayed) do
         if vim.trim(line) ~= "" then
-            local slot = slot_by_line[line]
+            local slots = slots_by_line[line]
+            -- a line repeated by the user reuses the last slot, so equals drops it
+            local slot = slots
+                and (#slots > 1 and table.remove(slots) or slots[1])
             local item = slot and self.items[slot]
                 or self.config.create_list_item(self.config, line)
             if

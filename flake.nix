@@ -22,7 +22,10 @@
           stylua
           luajitPackages.luacheck
           just
+          lefthook
+          nixfmt
         ];
+        shellHook = "lefthook install >/dev/null";
       };
 
       formatter.${system} = pkgs.nixfmt-tree;

@@ -49,11 +49,11 @@ See `:help harpoon` for configuration, lists, commands and extensions.
 
 ## Development
 
-The Nix flake provides Neovim, stylua, luacheck and just. Enter it with
+The Nix flake provides the tools and installs the git hooks. Enter it with
 `nix develop`, or run `direnv allow` once to load it on `cd`.
 
 ```bash
-just check
+just --list
 ```
 
 ## Credits

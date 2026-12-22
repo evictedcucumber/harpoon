@@ -10,7 +10,7 @@ local function decodes(path)
 end
 
 local function check_data_dir()
-    local dir = data.info().data_path
+    local dir = data.data_path
     if not vim.uv.fs_stat(dir) then
         vim.health.info(dir .. " does not exist, it is created on first save")
     elseif vim.uv.fs_access(dir, "W") then
@@ -32,7 +32,7 @@ local function check_project_file()
 end
 
 local function check_backups()
-    local pattern = vim.fs.joinpath(data.info().data_path, "*.bad*")
+    local pattern = vim.fs.joinpath(data.data_path, "*.bad*")
     local backups = vim.fn.glob(pattern, true, true)
     for _, backup in ipairs(backups) do
         vim.health.warn("corrupt data file moved aside: " .. backup)

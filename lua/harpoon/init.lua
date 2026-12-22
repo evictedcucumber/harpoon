@@ -123,20 +123,6 @@ function Harpoon:sync()
     self.data:sync()
 end
 
---luacheck: ignore 212/self
-function Harpoon:info()
-    return {
-        paths = Data.info(),
-        default_list_name = Config.DEFAULT_LIST,
-    }
-end
-
----@private
---- Returns the lists read or updated so far, for debugging.
-function Harpoon:dump()
-    return self.data._data
-end
-
 ---@param extension HarpoonExtension
 function Harpoon:extend(extension)
     self._extensions:add_listener(extension)

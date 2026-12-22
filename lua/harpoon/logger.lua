@@ -29,10 +29,6 @@ function HarpoonLog:log(...)
     end
 end
 
-function HarpoonLog:clear()
-    self.lines = {}
-end
-
 function HarpoonLog:show()
     local bufnr = vim.api.nvim_create_buf(false, true)
     vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, self.lines)

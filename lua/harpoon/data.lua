@@ -1,7 +1,5 @@
 local uv = vim.uv
 
-local data_path = vim.fs.joinpath(vim.fn.stdpath("data"), "harpoon")
-
 ---@param msg string
 ---@param level? integer
 local function notify(msg, level)
@@ -10,10 +8,12 @@ end
 
 local M = {}
 
+M.data_path = vim.fs.joinpath(vim.fn.stdpath("data"), "harpoon")
+
 ---@param key string
 ---@return string
 function M.key_path(key)
-    return vim.fs.joinpath(data_path, vim.fn.sha256(key) .. ".json")
+    return vim.fs.joinpath(M.data_path, vim.fn.sha256(key) .. ".json")
 end
 
 ---@param list any
@@ -123,12 +123,6 @@ local function write_file(path, contents)
 
     uv.fs_unlink(tmp_path)
     error(err, 0)
-end
-
-function M.info()
-    return {
-        data_path = data_path,
-    }
 end
 
 --- The content of a data file.
@@ -245,7 +239,7 @@ local function write_key(key, lists, dirty)
         raw[key][name] = lists[name]
     end
 
-    vim.fn.mkdir(data_path, "p", tonumber("700", 8))
+    vim.fn.mkdir(M.data_path, "p", tonumber("700", 8))
     write_file(path, vim.json.encode(raw))
 end
 

@@ -111,9 +111,7 @@ return {
         REMOVE = "REMOVE",
         POSITION_UPDATED = "POSITION_UPDATED",
 
-        --- This exists because the ui can change the list in dramatic ways
-        --- so instead of emitting a REMOVE, then an ADD, we instead just emit
-        --- LIST_CHANGE
+        -- one event for a bulk change, instead of a REMOVE and ADD per item
         LIST_CHANGE = "LIST_CHANGE",
 
         UI_CREATE = "UI_CREATE",

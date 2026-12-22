@@ -70,8 +70,8 @@ fields it does not set from `default`.
     Serialises an item for storage. Set to `false` to never store the list.
 
 `decode` (function(string): item, default `vim.json.decode`)
-    Reads a stored item. Items that fail to decode, or whose `value` is not a
-    string, are dropped.
+    Reads a stored item. Items that fail to decode, or have no `value`, are
+    hidden from the list but kept in the data file.
 
 `display` (function(item): string, default returns `item.value`)
     Text shown for an item in the menu.
@@ -196,7 +196,7 @@ your own mapping, where {options} is as for |harpoon-select|.
 8. EXTENSIONS                                              *harpoon-extensions*
 
 `harpoon:extend({extension})` registers a table of event handlers. Handler
-errors are logged and do not interrupt Harpoon. >lua
+errors are reported and do not interrupt Harpoon. >lua
 
     harpoon:extend({
         ADD = function(cx) print(cx.item.value) end,
@@ -257,10 +257,11 @@ Built-in extensions live in `require("harpoon.extensions").builtins`: >lua
 ==============================================================================
 10. DATA                                                         *harpoon-data*
 
-Lists are saved when the menu changes them and when Neovim exits, in
-`stdpath("data")/harpoon/`, one JSON file per project |harpoon-settings| `key`.
-A corrupt file is renamed to `<name>.json.bad` (`<name>.json.bad.<time>` if
-that exists) and the project starts with empty lists.
+Lists are saved whenever they change, and cursor positions when Neovim exits,
+in `stdpath("data")/harpoon/`, one JSON file per project |harpoon-settings|
+`key`. A corrupt file is renamed to `<name>.json.bad`
+(`<name>.json.bad.<time>` if that exists) and the project starts with empty
+lists.
 
 ==============================================================================
 11. LOGGER                                                     *harpoon-logger*

@@ -13,7 +13,7 @@ function HarpoonLog:new()
     }, self)
 end
 
----@vararg any
+---@param ... any
 function HarpoonLog:log(...)
     local parts = {}
     for i = 1, select("#", ...) do

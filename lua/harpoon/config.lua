@@ -19,7 +19,7 @@ M.DEFAULT_LIST = "__harpoon_files"
 
 ---@alias HarpoonListItem {value: any, context: any}
 ---@alias HarpoonListFileItem {value: string, context: {row: number, col: number}}
----@alias HarpoonListFileOptions {split: boolean, vsplit: boolean, tabedit: boolean}
+---@alias HarpoonListFileOptions {split?: boolean, vsplit?: boolean, tabedit?: boolean}
 
 ---@class HarpoonPartialConfigItem
 ---@field select_with_nil? boolean defaults to false
@@ -71,7 +71,6 @@ function M.get_default_config()
         },
 
         default = {
-            --- select_with_nil allows for a list to call select even if the provided item is nil
             select_with_nil = false,
 
             ---@param obj HarpoonListItem
@@ -91,9 +90,7 @@ function M.get_default_config()
                 return list_item.value
             end,
 
-            --- the select function is called when a user selects an item from
-            --- the corresponding list and can be nil if select_with_nil is true
-            ---@param list_item? HarpoonListFileItem
+            ---@param list_item? HarpoonListFileItem nil only if select_with_nil is set
             ---@param list HarpoonList
             ---@param options HarpoonListFileOptions
             select = function(list_item, list, options)

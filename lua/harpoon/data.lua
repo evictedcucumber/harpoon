@@ -125,9 +125,6 @@ local function write_file(path, contents)
     error(err, 0)
 end
 
---- The content of a data file.
---- @alias HarpoonRawData {[string]: {[string]: string[]}}
-
 --- @class HarpoonData
 --- @field _data {[string]: {[string]: string[]}} lists of every key read so far
 --- @field _dirty {[string]: {[string]: true}} lists changed since they were last written

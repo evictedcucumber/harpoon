@@ -86,20 +86,6 @@ function Harpoon:list(name)
     return list
 end
 
----@param cb fun(list: HarpoonList, config: HarpoonPartialConfigItem, name: string)
-function Harpoon:_for_each_list(cb)
-    local key = self.config.settings.key()
-    local lists = self.lists[key]
-    if not lists then
-        return
-    end
-
-    for name, list in pairs(lists) do
-        local list_config = Config.get_config(self.config, name)
-        cb(list, list_config, name)
-    end
-end
-
 --- Writes the lists of every project seen in this session that changed.
 function Harpoon:sync()
     for key, lists in pairs(self.lists) do
@@ -145,24 +131,23 @@ function Harpoon:setup(partial_config)
             group = HarpoonGroup,
             pattern = "*",
             callback = function(ev)
-                self:_for_each_list(function(list, config, name)
-                    local hook = config[ev.event]
-                    if hook == nil then
-                        return
+                local lists = self.lists[self.config.settings.key()] or {}
+                for name, list in pairs(lists) do
+                    local hook = list.config[ev.event]
+                    if hook then
+                        local ok, err = pcall(hook, ev, list)
+                        if not ok then
+                            vim.notify(
+                                ("harpoon: %s hook of list %s failed: %s"):format(
+                                    ev.event,
+                                    name,
+                                    err
+                                ),
+                                vim.log.levels.ERROR
+                            )
+                        end
                     end
-
-                    local ok, err = pcall(hook, ev, list)
-                    if not ok then
-                        vim.notify(
-                            ("harpoon: %s hook of list %s failed: %s"):format(
-                                ev.event,
-                                name,
-                                err
-                            ),
-                            vim.log.levels.ERROR
-                        )
-                    end
-                end)
+                end
 
                 if ev.event == "VimLeavePre" then
                     self:sync()

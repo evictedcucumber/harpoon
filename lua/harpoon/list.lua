@@ -8,18 +8,6 @@ local function is_integer(n)
     return type(n) == "number" and n % 1 == 0
 end
 
----@param arr table<integer, any>
----@return integer
-local function max_index(arr)
-    local max = 0
-    for k in pairs(arr) do
-        if is_integer(k) then
-            max = math.max(max, k)
-        end
-    end
-    return max
-end
-
 ---@param arr any[]
 ---@param previous_length integer
 ---@return integer
@@ -38,13 +26,9 @@ end
 ---@param items any[]
 ---@param length integer number of slots to search
 ---@param element any
----@param config? HarpoonPartialConfigItem uses `config.equals` when given
+---@param equals fun(a: any, b: any): boolean
 ---@return integer index of the element, or -1
-local function index_of(items, length, element, config)
-    local equals = config and config.equals
-        or function(a, b)
-            return a == b
-        end
+local function index_of(items, length, element, equals)
     for i = 1, length do
         if equals(element, items[i]) then
             return i
@@ -94,15 +78,14 @@ HarpoonList.__index = HarpoonList
 
 ---@param config HarpoonPartialConfigItem
 ---@param name string
----@param items? HarpoonListItem[]
+---@param items HarpoonListItem[]
 ---@return HarpoonList
 function HarpoonList:new(config, name, items)
-    items = items or {}
     return setmetatable({
         items = items,
         config = config,
         name = name,
-        _length = max_index(items),
+        _length = table.maxn(items),
         _index = 1,
         _undecodable = {},
     }, self)
@@ -132,7 +115,8 @@ function HarpoonList:replace_at(idx, item)
         return
     end
 
-    local current_idx = index_of(self.items, self._length, item, self.config)
+    local current_idx =
+        index_of(self.items, self._length, item, self.config.equals)
     self.items[idx] = item
     if current_idx ~= -1 and current_idx ~= idx then
         self.items[current_idx] = nil
@@ -158,22 +142,17 @@ function HarpoonList:add(item)
         return self
     end
 
-    local index = index_of(self.items, self._length, item, self.config)
+    local index = index_of(self.items, self._length, item, self.config.equals)
     Logger:log("HarpoonList:add", { item = item, index = index })
 
     if index == -1 then
-        local idx = self._length + 1
-        for i = 1, self._length + 1 do
-            if self.items[i] == nil then
-                idx = i
-                break
-            end
+        local idx = 1
+        while self.items[idx] ~= nil do
+            idx = idx + 1
         end
 
         self.items[idx] = item
-        if idx > self._length then
-            self._length = idx
-        end
+        self._length = math.max(self._length, idx)
 
         Extensions.extensions:emit(
             Extensions.event_names.ADD,
@@ -192,7 +171,7 @@ function HarpoonList:prepend(item)
         return self
     end
 
-    local index = index_of(self.items, self._length, item, self.config)
+    local index = index_of(self.items, self._length, item, self.config.equals)
     Logger:log("HarpoonList:prepend", { item = item, index = index })
     if index == -1 then
         local stop_idx = prepend_to_array(self.items, item)
@@ -217,12 +196,9 @@ function HarpoonList:remove(item)
         return self
     end
 
-    for i = 1, self._length do
-        if self.config.equals(self.items[i], item) then
-            return self:remove_at(i)
-        end
-    end
-    return self
+    return self:remove_at(
+        index_of(self.items, self._length, item, self.config.equals)
+    )
 end
 
 ---@param index integer
@@ -253,11 +229,14 @@ end
 ---@return HarpoonListItem? item
 ---@return integer? index
 function HarpoonList:get_by_value(value)
-    local index = index_of(self.items, self._length, value, {
-        equals = function(element, item)
+    local index = index_of(
+        self.items,
+        self._length,
+        value,
+        function(element, item)
             return item ~= nil and element == item.value
-        end,
-    })
+        end
+    )
     if index == -1 then
         return nil
     end
@@ -267,8 +246,7 @@ end
 --- Replaces the list with the edited menu lines, emitting LIST_CHANGE if the
 --- displayed list differs.
 ---@param displayed string[]
----@param length integer
-function HarpoonList:resolve_displayed(displayed, length)
+function HarpoonList:resolve_displayed(displayed)
     local old_display = self:display()
     local old_length = self._length
 
@@ -278,30 +256,23 @@ function HarpoonList:resolve_displayed(displayed, length)
     end
 
     local new_list = {}
-    for i = 1, length do
-        local line = displayed[i]
+    for i, line in ipairs(displayed) do
         if vim.trim(line) ~= "" then
             local slot = slot_by_line[line]
-            local item
-            if slot == nil then
-                local created = self.config.create_list_item(self.config, line)
-                if
-                    created == nil
-                    or index_of(new_list, i - 1, created, self.config) == -1
-                then
-                    item = created
-                end
-            elseif
-                index_of(new_list, i - 1, self.items[slot], self.config) == -1
+            local item = slot and self.items[slot]
+                or self.config.create_list_item(self.config, line)
+            if
+                item ~= nil
+                and index_of(new_list, i - 1, item, self.config.equals)
+                    == -1
             then
-                item = self.items[slot]
+                new_list[i] = item
             end
-            new_list[i] = item
         end
     end
 
     self.items = new_list
-    self._length = determine_length(new_list, length)
+    self._length = determine_length(new_list, #displayed)
 
     local changed = self._length ~= old_length
     local new_display = self:display()
@@ -391,7 +362,7 @@ end
 function HarpoonList.decode(list_config, name, items)
     local list_items = {}
     local undecodable = {}
-    for k = 1, max_index(items) do
+    for k = 1, table.maxn(items) do
         local encoded = items[k]
         if encoded ~= nil and encoded ~= vim.NIL then
             local ok, item = pcall(list_config.decode, encoded)

@@ -15,8 +15,7 @@ local function cwd()
 end
 
 local M = {}
-local DEFAULT_LIST = "__harpoon_files"
-M.DEFAULT_LIST = DEFAULT_LIST
+M.DEFAULT_LIST = "__harpoon_files"
 
 ---@alias HarpoonListItem {value: any, context: any}
 ---@alias HarpoonListFileItem {value: string, context: {row: number, col: number}}
@@ -302,9 +301,9 @@ local function validate_settings(settings)
 end
 
 ---@param partial_config HarpoonPartialConfig?
----@param latest_config HarpoonConfig?
+---@param config HarpoonConfig updated in place
 ---@return HarpoonConfig
-function M.merge_config(partial_config, latest_config)
+function M.merge_config(partial_config, config)
     partial_config = partial_config or {}
     for k, v in pairs(partial_config) do
         if k == "settings" then
@@ -314,7 +313,6 @@ function M.merge_config(partial_config, latest_config)
         end
     end
 
-    local config = latest_config or M.get_default_config()
     for k, v in pairs(partial_config) do
         if k == "settings" then
             config.settings = vim.tbl_extend("force", config.settings, v)

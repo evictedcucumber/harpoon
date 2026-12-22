@@ -184,7 +184,7 @@ function HarpoonUI:save()
     local lines = vim.api.nvim_buf_get_lines(self.bufnr, 0, -1, true)
 
     Logger:log("ui#save", lines)
-    self.active_list:resolve_displayed(lines, #lines)
+    self.active_list:resolve_displayed(lines)
     if self.settings.sync_on_ui_close then
         require("harpoon"):sync()
     end

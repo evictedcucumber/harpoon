@@ -90,7 +90,7 @@ fields it does not set from `default`.
     The default returns `nil` for non-file buffers such as terminals.
 
 `get_root_dir` (function(): string, default `vim.uv.cwd`)
-    Paths of the default items are stored relative to this directory.
+    Paths of the default items are relative to this directory.
 
 `BufLeave` (function(event, list))
     Called on `BufLeave`. The default saves the cursor position of the file.

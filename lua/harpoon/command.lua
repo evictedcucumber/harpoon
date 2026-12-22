@@ -1,4 +1,5 @@
 local harpoon = require("harpoon")
+local Config = require("harpoon.config")
 
 ---@param msg string
 ---@param level? integer
@@ -9,15 +10,11 @@ end
 ---@param list HarpoonList
 ---@return integer[] slots of the items whose file no longer exists
 local function missing_slots(list)
-    local root = list.config.get_root_dir()
     local missing = {}
     for i = 1, list._length do
         local item = list.items[i]
         if item then
-            local path = item.value
-            if vim.fn.isabsolutepath(path) == 0 then
-                path = vim.fs.joinpath(root, path)
-            end
+            local path = Config.resolve_path(list.config, item.value)
             if not vim.uv.fs_stat(path) then
                 table.insert(missing, i)
             end

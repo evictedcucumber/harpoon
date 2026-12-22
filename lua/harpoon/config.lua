@@ -60,6 +60,16 @@ function M.get_config(config, name)
     return vim.tbl_extend("force", {}, config.default, config[name] or {})
 end
 
+---@param list_config HarpoonPartialConfigItem
+---@param path string path or URL of a file item
+---@return string
+function M.resolve_path(list_config, path)
+    if vim.fn.isabsolutepath(path) == 1 or path:find("^%a[%w+.-]*://") then
+        return path
+    end
+    return vim.fs.joinpath(list_config.get_root_dir(), path)
+end
+
 ---@return HarpoonConfig
 function M.get_default_config()
     return {
@@ -106,10 +116,11 @@ function M.get_default_config()
 
                 options = options or {}
 
-                local bufnr = vim.fn.bufadd(list_item.value)
+                local path = M.resolve_path(list.config, list_item.value)
+                local bufnr = vim.fn.bufadd(path)
                 local restore_position = not vim.api.nvim_buf_is_loaded(bufnr)
                 if restore_position then
-                    if not vim.uv.fs_stat(list_item.value) then
+                    if not vim.uv.fs_stat(path) then
                         vim.notify(
                             ("harpoon: %s does not exist"):format(
                                 list_item.value
